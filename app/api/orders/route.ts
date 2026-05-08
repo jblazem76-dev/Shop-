@@ -16,21 +16,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const safeName = typeof name === "string" ? name.slice(0, 200) : "";
+    const safeAddress = typeof address === "string" ? address.slice(0, 500) : "";
+    const safeEmail = typeof email === "string" ? email.slice(0, 254) : "";
+    const safePhone = typeof phone === "string" ? phone.slice(0, 30) : "";
     const safeItems = Array.isArray(items) ? items.slice(0, 20) : [];
     const safeDelivery = typeof delivery === "string" ? delivery.slice(0, 2000) : "";
+
+    if (!safeName || !safeAddress || !safeEmail || !safePhone) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
 
     const result = await pool.query(
       `INSERT INTO orders (name, address, email, phone, items, delivery_notes)
        VALUES ($1, $2, $3, $4, $5::jsonb, $6)
        RETURNING id, created_at`,
-      [name, address, email, phone, JSON.stringify(safeItems), safeDelivery]
+      [safeName, safeAddress, safeEmail, safePhone, JSON.stringify(safeItems), safeDelivery]
     );
 
     const orderId = result.rows[0].id;
 
     try {
       await sendOrderNotification({
-        name, address, email, phone,
+        name: safeName, address: safeAddress, email: safeEmail, phone: safePhone,
         items: safeItems,
         delivery: safeDelivery,
         orderId
@@ -47,8 +55,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const adminKey = process.env.ADMIN_KEY;
   const authHeader = req.headers.get("authorization");
-  if (!authHeader || authHeader !== `Bearer ${process.env.ADMIN_KEY}`) {
+  if (!adminKey || !authHeader || authHeader !== `Bearer ${adminKey}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

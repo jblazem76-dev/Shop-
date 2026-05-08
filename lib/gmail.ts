@@ -50,7 +50,7 @@ export async function sendOrderNotification(order: OrderDetails) {
 
   await transporter.sendMail({
     from: process.env.GMAIL_USER,
-    to: "westinmediagroup@gmail.com",
+    to: process.env.NOTIFICATION_EMAIL || "westinmediagroup@gmail.com",
     subject: `CTA Order Request #${order.orderId} — ${order.name}`,
     text: body,
   });
